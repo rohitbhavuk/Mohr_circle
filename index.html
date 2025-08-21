@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mohr's Circle — Plotly</title>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <style>
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial;margin:18px;background:#f7fafc;color:#0f172a}
+    .card{background:white;border-radius:8px;padding:14px;box-shadow:0 6px 18px rgba(2,6,23,0.08);max-width:980px;margin:0 auto}
+    label{display:block;font-size:13px;color:#475569;margin-top:8px}
+    input{width:140px;padding:8px;border-radius:6px;border:1px solid #e2e8f0}
+    .row{display:flex;gap:12px;align-items:center;margin-top:8px}
+    button{padding:8px 12px;border-radius:6px;border:none;background:#0ea5a4;color:white;cursor:pointer}
+    #plot{margin-top:14px}
+    pre{background:#0f172a;color:#e6fffa;padding:8px;border-radius:6px;margin-top:12px}
+    .small{font-size:13px;color:#64748b}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Mohr's Circle (Plotly)</h2>
+    <div class="small">Enter σx, σy (normal stresses) and τxy (engineering shear, positive CCW on +x face). Click <strong>Draw</strong>.</div>
+
+    <div class="row">
+      <div>
+        <label for="sx">σx</label>
+        <input id="sx" type="number" step="any" value="80">
+      </div>
+      <div>
+        <label for="sy">σy</label>
+        <input id="sy" type="number" step="any" value="20">
+      </div>
+      <div>
+        <label for="txy">τxy</label>
+        <input id="txy" type="number" step="any" value="25">
+      </div>
+      <div style="align-self:end">
+        <button id="drawBtn">Draw</button>
+      </div>
+    </div>
+
+    <div id="plot"></div>
+
+    <pre id="out">Results will appear here after drawing.</pre>
+  </div>
+
+  <script>
+    const sxEl = document.getElementById('sx');
+    const syEl = document.getElementById('sy');
+    const txyEl = document.getElementById('txy');
+    const out = document.getElementById('out');
+    const plotDiv = document.getElementById('plot');
+
+    function compute(sx, sy, txy){
+      const C = 0.5*(sx + sy);
+      const d = 0.5*(sx - sy);
+      const R = Math.hypot(d, txy);
+      const s1 = C + R;
+      const s2 = C - R;
+      const tmax = R;
+      const theta_p = 0.5 * Math.atan2(2*txy, sx - sy) * 180/Math.PI; // degrees
+      return {C,R,s1,s2,tmax,theta_p};
+    }
+
+    function makeCircle(C, R, points=200){
+      const xs = new Array(points);
+      const ys = new Array(points);
+      for(let i=0;i<points;i++){
+        const a = (i/points)*Math.PI*2;
+        xs[i] = C + R * Math.cos(a);
+        ys[i] =     R * Math.sin(a);
+      }
+      // close circle
+      xs.push(xs[0]); ys.push(ys[0]);
+      return {xs, ys};
+    }
+
+    function draw(){
+      const sx = parseFloat(sxEl.value);
+      const sy = parseFloat(syEl.value);
+      const txy = parseFloat(txyEl.value);
+      if (![sx,sy,txy].every(Number.isFinite)){
+        out.textContent = 'Enter valid numeric values for σx, σy and τxy.'; return;
+      }
+
+      const {C,R,s1,s2,tmax,theta_p} = compute(sx, sy, txy);
+
+      // circle trace (use many points)
+      const circ = makeCircle(C, R, 400);
+      const circleTrace = {
+        x: circ.xs,
+        y: circ.ys,
+        mode: 'lines',
+        name: 'Mohr circle',
+        line: {width:3, color:'#0369a1'}
+      };
+
+      // points A and B
+      const A = {x:[sx], y:[txy], mode:'markers+text', name:'A (σx, τxy)', marker:{color:'#f59e0b',size:10}, text:['A'], textposition:'top center'};
+      const B = {x:[sy], y:[-txy], mode:'markers+text', name:'B (σy, −τxy)', marker:{color:'#ef4444',size:10}, text:['B'], textposition:'bottom center'};
+
+      // principal points on sigma axis
+      const P1 = {x:[s1], y:[0], mode:'markers+text', name:'σ1', marker:{color:'#10b981',size:10}, text:['σ1'], textposition:'top center'};
+      const P2 = {x:[s2], y:[0], mode:'markers+text', name:'σ2', marker:{color:'#84cc16',size:10}, text:['σ2'], textposition:'top center'};
+
+      // center
+      const Ctr = {x:[C], y:[0], mode:'markers+text', name:'Center', marker:{color:'#0369a1',size:8}, text:['C'], textposition:'bottom right'};
+
+      const traces = [circleTrace, A, B, P1, P2, Ctr];
+
+      const layout = {
+        title: 'Mohr\'s Circle',
+        xaxis: {title:'σ (normal stress)', zeroline: true},
+        yaxis: {title:'τ (shear stress)', zeroline: true, scaleanchor: 'x', scaleratio: 1},
+        width: 820, height: 640,
+        showlegend: true,
+        legend: {orientation:'h', xanchor:'center', x:0.5, y:-0.1}
+      };
+
+      Plotly.react(plotDiv, traces, layout, {responsive:true});
+
+      out.textContent = `C = ${(C).toFixed(4)}\nR = ${(R).toFixed(4)}\nσ1 = ${(s1).toFixed(4)}\nσ2 = ${(s2).toFixed(4)}\nτmax = ${(tmax).toFixed(4)}\nθp = ${(theta_p).toFixed(4)}°`;
+    }
+
+    document.getElementById('drawBtn').addEventListener('click', draw);
+
+    // draw initially
+    draw();
+  </script>
+</body>
+</html>
